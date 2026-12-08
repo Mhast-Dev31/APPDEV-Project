@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  BellRing,
   BookmarkCheck,
   Clock,
   Layers,
@@ -22,19 +23,25 @@ const IMPROVEMENTS = [
     icon: Layers,
     title: "Unified Works & Editions",
     description:
-      "Eliminates duplicate search clutter by grouping editions under a single work with instant lending availability.",
+      "Eliminates duplicate search clutter by grouping editions under one work record with live lending availability.",
   },
   {
     icon: Clock,
-    title: "Streamlined Borrowing & Waitlists",
+    title: "Streamlined Borrowing & Returns",
     description:
-      "Clear borrow, waitlist queue, and return actions replace confusing multi-step legacy popups.",
+      "Clear 14-day borrow, waitlist queue, and one-click return actions replace multi-step legacy popups.",
+  },
+  {
+    icon: BellRing,
+    title: "Smart Waitlist Auto-Promotion",
+    description:
+      "Automatically checks out returned copies to the next queued patron and delivers instant unread alerts.",
   },
   {
     icon: BookmarkCheck,
-    title: "Accessible Reading Log",
+    title: "Personal Reading Log & Progress",
     description:
-      "Track Want to Read, Currently Reading, and Already Read statuses in one uncluttered dashboard.",
+      "Track Want to Read, Currently Reading, and Already Read shelves with page progress and personal notes.",
   },
 ];
 
@@ -49,27 +56,33 @@ export default function HomePage() {
 
         <div className="max-w-3xl space-y-4">
           <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">
-            A cleaner, faster library catalog and borrowing experience.
+            A cleaner, faster library catalog and smart borrowing experience.
           </h1>
           <p className="text-base text-muted-foreground sm:text-lg">
-            Built with Next.js, shadcn/ui, and Laravel Sanctum to modernize book
-            discovery, unified availability tracking, and personal reading logs.
+            Modernizing book discovery, unified edition availability, personal
+            reading logs, and automated waitlist promotion with Next.js and Laravel.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-3">
           <Link
-            href="/login"
+            href="/#catalog"
             className={buttonVariants({ variant: "default", size: "lg" })}
           >
-            Get Started
+            Explore Catalog
             <ArrowRight className="size-4" />
           </Link>
           <Link
-            href="/#catalog"
+            href="/my-books"
             className={buttonVariants({ variant: "outline", size: "lg" })}
           >
-            Browse Catalog Preview
+            My Books & Alerts
+          </Link>
+          <Link
+            href="/manage"
+            className={buttonVariants({ variant: "ghost", size: "lg" })}
+          >
+            Manage Catalog
           </Link>
         </div>
       </section>
@@ -82,12 +95,12 @@ export default function HomePage() {
             Key Legacy Improvements
           </h2>
           <p className="text-sm text-muted-foreground">
-            Addressing information overload and availability confusion found in
-            legacy catalog interfaces.
+            Directly resolving OpenLibrary.org UX friction around editions,
+            borrowing queues, and scattered reading shelves.
           </p>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {IMPROVEMENTS.map((item) => {
             const Icon = item.icon;
             return (
@@ -108,14 +121,22 @@ export default function HomePage() {
       <Separator />
 
       <section id="catalog" className="space-y-6">
-        <div className="space-y-1">
-          <h2 className="text-2xl font-semibold tracking-tight">
-            Catalog Preview
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Sample works showing grouped editions and clear borrowing status
-            before connecting live library database records.
-          </p>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-1">
+            <h2 className="text-2xl font-semibold tracking-tight">
+              Library Catalog
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Search unified works, filter by instant availability or subject, and
+              borrow or join a smart waitlist.
+            </p>
+          </div>
+          <Link
+            href="/manage"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            Import from OpenLibrary.org
+          </Link>
         </div>
 
         <CatalogPreview />
