@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -46,7 +52,7 @@ const SHELF_OPTIONS: { value: ReadingShelf; label: string }[] = [
   { value: "already_read", label: "Already Read" },
 ];
 
-export default function BookDetailPage() {
+function BookDetailContent() {
   const params = useParams<{ id: string }>();
   const bookId = params?.id;
   const user = useSyncExternalStore(
@@ -472,5 +478,21 @@ export default function BookDetailPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function BookDetailPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
+          <Card className="animate-pulse">
+            <CardHeader className="h-64" />
+          </Card>
+        </div>
+      }
+    >
+      <BookDetailContent />
+    </Suspense>
   );
 }
