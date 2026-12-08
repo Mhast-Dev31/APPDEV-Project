@@ -22,6 +22,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { submitContactInquiry } from "@/lib/api";
 
 const CONTACT_DETAILS = [
   {
@@ -49,12 +50,13 @@ export default function ContactPage() {
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setStatus(null);
 
@@ -71,14 +73,33 @@ export default function ContactPage() {
       return;
     }
 
-    setStatus({
-      type: "success",
-      text: `Thank you, ${name.trim()}. Your library inquiry has been recorded for review.`,
-    });
-    setName("");
-    setEmail("");
-    setSubject("");
-    setMessage("");
+    setSubmitting(true);
+    try {
+      const res = await submitContactInquiry({
+        name: name.trim(),
+        email: email.trim(),
+        subject: subject.trim(),
+        message: message.trim(),
+      });
+      setStatus({
+        type: "success",
+        text: res.message,
+      });
+      setName("");
+      setEmail("");
+      setSubject("");
+      setMessage("");
+    } catch (err) {
+      setStatus({
+        type: "error",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Unable to send inquiry right now.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -200,9 +221,13 @@ export default function ContactPage() {
                 </div>
               )}
 
-              <Button type="submit" className="w-full sm:w-auto">
+              <Button
+                type="submit"
+                className="w-full sm:w-auto"
+                disabled={submitting}
+              >
                 <Send className="size-4" />
-                Send Message
+                {submitting ? "Sending..." : "Send Message"}
               </Button>
             </form>
           </CardContent>
