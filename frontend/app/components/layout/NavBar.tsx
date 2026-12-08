@@ -1,0 +1,166 @@
+"use client";
+
+import { useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { BookOpen, LogIn, LogOut, Menu, User } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import {
+  clearAuthSession,
+  getStoredToken,
+  getStoredUserSnapshot,
+  logoutRequest,
+  subscribeToAuth,
+} from "@/lib/api";
+
+const NAV_LINKS = [
+  { href: "/", label: "Home" },
+  { href: "/#features", label: "Improvements" },
+  { href: "/#catalog", label: "Catalog" },
+  { href: "/contact", label: "Contact" },
+];
+
+export default function NavBar() {
+  const user = useSyncExternalStore(
+    subscribeToAuth,
+    getStoredUserSnapshot,
+    () => null
+  );
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    const token = getStoredToken();
+    try {
+      if (token) {
+        await logoutRequest(token);
+      }
+    } catch {
+      // Clear local session even if the token has already expired on the server
+    } finally {
+      clearAuthSession();
+      setLoggingOut(false);
+    }
+  }
+
+  return (
+    <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <Link
+          href="/"
+          className="flex items-center gap-2 font-semibold tracking-tight text-foreground"
+        >
+          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <BookOpen className="size-4" />
+          </span>
+          <span>OpenLibrary Redesign</span>
+        </Link>
+
+        <nav
+          className="hidden items-center gap-6 md:flex"
+          aria-label="Main navigation"
+        >
+          {NAV_LINKS.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              {item.label}
+            </Link>
+          ))}
+
+          {user ? (
+            <div className="flex items-center gap-3">
+              <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                <User className="size-4" />
+                {user.name}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleLogout}
+                disabled={loggingOut}
+              >
+                <LogOut className="size-4" />
+                {loggingOut ? "Signing out..." : "Sign out"}
+              </Button>
+            </div>
+          ) : (
+            <Link
+              href="/login"
+              className={buttonVariants({ variant: "default", size: "sm" })}
+            >
+              <LogIn className="size-4" />
+              Login
+            </Link>
+          )}
+        </nav>
+
+        <div className="md:hidden">
+          <Sheet>
+            <SheetTrigger
+              render={
+                <Button variant="outline" size="icon" aria-label="Open menu" />
+              }
+            >
+              <Menu className="size-4" />
+            </SheetTrigger>
+            <SheetContent side="right" className="w-72">
+              <SheetHeader>
+                <SheetTitle className="flex items-center gap-2">
+                  <BookOpen className="size-4" />
+                  OpenLibrary Redesign
+                </SheetTitle>
+              </SheetHeader>
+              <Separator />
+              <div className="flex flex-col gap-2 px-4">
+                {NAV_LINKS.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="rounded-md px-2 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+                <Separator className="my-2" />
+                {user ? (
+                  <>
+                    <div className="flex items-center gap-2 px-2 py-1 text-sm text-muted-foreground">
+                      <User className="size-4" />
+                      <span>{user.name}</span>
+                    </div>
+                    <Button
+                      variant="outline"
+                      onClick={handleLogout}
+                      disabled={loggingOut}
+                    >
+                      <LogOut className="size-4" />
+                      {loggingOut ? "Signing out..." : "Sign out"}
+                    </Button>
+                  </>
+                ) : (
+                  <Link
+                    href="/login"
+                    className={buttonVariants({ variant: "default" })}
+                  >
+                    <LogIn className="size-4" />
+                    Login
+                  </Link>
+                )}
+              </div>
+            </SheetContent>
+          </Sheet>
+        </div>
+      </div>
+    </header>
+  );
+}
