@@ -6,6 +6,7 @@ use App\Http\Controllers\BorrowController;
 use App\Http\Controllers\ContactMessageController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ReadingLogController;
+use App\Http\Controllers\RecommendationController;
 use Illuminate\Support\Facades\Route;
 
 // Public routes
@@ -17,6 +18,10 @@ Route::post('/login', [AuthController::class, 'login'])
 
 Route::get('/books', [BookController::class, 'index']);
 Route::get('/books/{book}', [BookController::class, 'show']);
+Route::post('/books/{book}/summary', [RecommendationController::class, 'summarizeBook'])
+    ->middleware('throttle:20,1');
+Route::post('/recommendations', [RecommendationController::class, 'recommend'])
+    ->middleware('throttle:20,1');
 Route::post('/contact', [ContactMessageController::class, 'store']);
 
 // Protected routes
@@ -34,6 +39,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/books/{book}/borrow', [BorrowController::class, 'borrow']);
     Route::get('/my-borrows', [BorrowController::class, 'myBorrows']);
     Route::get('/manage/loans', [BorrowController::class, 'allLoans']);
+    Route::post('/manage/run-due-reminders', [BorrowController::class, 'runDueReminders']);
     Route::patch('/borrow-requests/{borrowRequest}/return', [BorrowController::class, 'returnBook']);
     Route::delete('/borrow-requests/{borrowRequest}', [BorrowController::class, 'cancelWaitlist']);
 
