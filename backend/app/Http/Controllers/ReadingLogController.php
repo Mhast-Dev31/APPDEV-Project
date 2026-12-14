@@ -37,6 +37,12 @@ class ReadingLogController extends Controller
             'notes' => 'nullable|string|max:1500',
         ]);
 
+        $totalPages = $validated['total_pages'] ?? null;
+        $currentPage = $validated['current_page'] ?? 0;
+        if ($totalPages !== null && $currentPage > $totalPages) {
+            $currentPage = $totalPages;
+        }
+
         $log = ReadingLog::updateOrCreate(
             [
                 'user_id' => $request->user()->id,
@@ -44,8 +50,8 @@ class ReadingLogController extends Controller
             ],
             [
                 'shelf' => $validated['shelf'],
-                'current_page' => $validated['current_page'] ?? 0,
-                'total_pages' => $validated['total_pages'] ?? null,
+                'current_page' => $currentPage,
+                'total_pages' => $totalPages,
                 'notes' => $validated['notes'] ?? null,
             ]
         );
@@ -73,6 +79,14 @@ class ReadingLogController extends Controller
             'total_pages' => 'nullable|integer|min:1|max:50000',
             'notes' => 'nullable|string|max:1500',
         ]);
+
+        $effectiveTotal = array_key_exists('total_pages', $validated)
+            ? $validated['total_pages']
+            : $readingLog->total_pages;
+
+        if ($effectiveTotal !== null && isset($validated['current_page']) && $validated['current_page'] > $effectiveTotal) {
+            $validated['current_page'] = $effectiveTotal;
+        }
 
         $readingLog->update($validated);
 

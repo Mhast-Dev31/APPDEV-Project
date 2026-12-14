@@ -5,12 +5,17 @@ namespace App\Http\Controllers;
 use App\Models\Book;
 use App\Models\BorrowRequest;
 use App\Models\UserNotification;
+use App\Services\WaitlistService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class BorrowController extends Controller
 {
+    public function __construct(
+        private readonly WaitlistService $waitlistService
+    ) {}
+
     /**
      * List the authenticated patron's borrow requests and waitlists.
      */
@@ -66,7 +71,6 @@ class BorrowController extends Controller
 
             if ($existing) {
                 return [
-                    'conflict' => true,
                     'status_code' => 409,
                     'message' => $existing->status === BorrowRequest::STATUS_BORROWED
                         ? 'You already have this book checked out.'
@@ -88,7 +92,7 @@ class BorrowController extends Controller
                     'due_at' => $dueAt,
                 ]);
 
-                $this->createAlert(
+                $this->waitlistService->createAlert(
                     $user->id,
                     $lockedBook->id,
                     UserNotification::TYPE_BORROW_CONFIRMED,
@@ -97,7 +101,6 @@ class BorrowController extends Controller
                 );
 
                 return [
-                    'conflict' => false,
                     'status_code' => 201,
                     'message' => 'Book borrowed successfully for 14 days.',
                     'borrow_request' => $borrowRequest->load('book'),
@@ -115,7 +118,7 @@ class BorrowController extends Controller
                 'waitlist_position' => $nextPosition,
             ]);
 
-            $this->createAlert(
+            $this->waitlistService->createAlert(
                 $user->id,
                 $lockedBook->id,
                 UserNotification::TYPE_WAITLIST_JOINED,
@@ -124,7 +127,6 @@ class BorrowController extends Controller
             );
 
             return [
-                'conflict' => false,
                 'status_code' => 201,
                 'message' => "All copies are currently checked out. Added to waitlist (#{$nextPosition}).",
                 'borrow_request' => $waitlistRequest->load('book'),
@@ -164,7 +166,7 @@ class BorrowController extends Controller
                 'returned_at' => now(),
             ]);
 
-            $this->createAlert(
+            $this->waitlistService->createAlert(
                 $lockedRequest->user_id,
                 $lockedBook->id,
                 UserNotification::TYPE_BOOK_RETURNED,
@@ -172,37 +174,9 @@ class BorrowController extends Controller
                 'Thank you for returning this copy on time.'
             );
 
-            // Auto-promote the earliest queued waitlist request when available
-            $nextInLine = BorrowRequest::where('book_id', $lockedBook->id)
-                ->where('status', BorrowRequest::STATUS_WAITLISTED)
-                ->orderBy('waitlist_position')
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->first();
+            $promoted = $this->waitlistService->promoteNextWaitlisted($lockedBook);
 
-            $promoted = null;
-
-            if ($nextInLine) {
-                $dueAt = now()->addDays(14);
-                $nextInLine->update([
-                    'status' => BorrowRequest::STATUS_BORROWED,
-                    'waitlist_position' => null,
-                    'borrowed_at' => now(),
-                    'due_at' => $dueAt,
-                ]);
-
-                $this->reindexWaitlist($lockedBook->id);
-
-                $this->createAlert(
-                    $nextInLine->user_id,
-                    $lockedBook->id,
-                    UserNotification::TYPE_WAITLIST_PROMOTED,
-                    "Waitlist Promoted: \"{$lockedBook->title}\"",
-                    'A copy was returned and automatically checked out to you until ' . $dueAt->format('M j, Y') . '.'
-                );
-
-                $promoted = $nextInLine->fresh(['user:id,name,email', 'book']);
-            } else {
+            if (!$promoted) {
                 $lockedBook->available_copies = min(
                     $lockedBook->total_copies,
                     $lockedBook->available_copies + 1
@@ -261,7 +235,7 @@ class BorrowController extends Controller
                 'waitlist_position' => null,
             ]);
 
-            $this->reindexWaitlist($locked->book_id);
+            $this->waitlistService->reindexWaitlist($locked->book_id);
         });
 
         return response()->json([
@@ -269,36 +243,18 @@ class BorrowController extends Controller
         ]);
     }
 
-    private function reindexWaitlist(int $bookId): void
+    /**
+     * Trigger due-date reminder scan on demand from the management portal.
+     */
+    public function runDueReminders(): JsonResponse
     {
-        $remaining = BorrowRequest::where('book_id', $bookId)
-            ->where('status', BorrowRequest::STATUS_WAITLISTED)
-            ->orderBy('waitlist_position')
-            ->orderBy('id')
-            ->get();
+        $sent = $this->waitlistService->sendDueDateReminders();
 
-        foreach ($remaining as $index => $entry) {
-            $position = $index + 1;
-            if ($entry->waitlist_position !== $position) {
-                $entry->update(['waitlist_position' => $position]);
-            }
-        }
-    }
-
-    private function createAlert(
-        int $userId,
-        ?int $bookId,
-        string $type,
-        string $title,
-        string $message
-    ): UserNotification {
-        return UserNotification::create([
-            'user_id' => $userId,
-            'book_id' => $bookId,
-            'type' => $type,
-            'title' => $title,
-            'message' => $message,
-            'is_read' => false,
+        return response()->json([
+            'message' => $sent > 0
+                ? "Generated {$sent} due-date reminder alert(s)."
+                : 'No loans are due within the next 48 hours (or reminders were already sent today).',
+            'sent_count' => $sent,
         ]);
     }
 }

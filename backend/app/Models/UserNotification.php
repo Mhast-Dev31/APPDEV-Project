@@ -14,6 +14,7 @@ class UserNotification extends Model
     public const TYPE_WAITLIST_JOINED = 'waitlist_joined';
     public const TYPE_WAITLIST_PROMOTED = 'waitlist_promoted';
     public const TYPE_BOOK_RETURNED = 'book_returned';
+    public const TYPE_DUE_REMINDER = 'due_reminder';
 
     /**
      * @var list<string>

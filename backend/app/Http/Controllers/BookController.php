@@ -4,12 +4,19 @@ namespace App\Http\Controllers;
 
 use App\Models\Book;
 use App\Models\BorrowRequest;
+use App\Services\WaitlistService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 class BookController extends Controller
 {
+    public function __construct(
+        private readonly WaitlistService $waitlistService
+    ) {}
+
     /**
      * List catalog books with optional search, subject, and availability filters.
      */
@@ -131,7 +138,7 @@ class BookController extends Controller
     }
 
     /**
-     * Update an existing book record and recalculate available copies safely.
+     * Update an existing book record, recalculate availability, and promote queued patrons if copies increased.
      */
     public function update(Request $request, Book $book): JsonResponse
     {
@@ -148,19 +155,31 @@ class BookController extends Controller
             'total_copies' => 'sometimes|required|integer|min:1|max:500',
         ]);
 
-        if (array_key_exists('total_copies', $validated)) {
-            $activeBorrowedCount = $book->borrowRequests()
-                ->where('status', BorrowRequest::STATUS_BORROWED)
-                ->count();
+        $promoted = DB::transaction(function () use ($book, $validated) {
+            $lockedBook = Book::whereKey($book->id)->lockForUpdate()->firstOrFail();
 
-            $validated['available_copies'] = max(0, $validated['total_copies'] - $activeBorrowedCount);
-        }
+            if (array_key_exists('total_copies', $validated)) {
+                $activeBorrowedCount = $lockedBook->borrowRequests()
+                    ->where('status', BorrowRequest::STATUS_BORROWED)
+                    ->count();
 
-        $book->update($validated);
+                $validated['available_copies'] = max(0, $validated['total_copies'] - $activeBorrowedCount);
+            }
+
+            $lockedBook->update($validated);
+            $lockedBook->refresh();
+
+            return $this->waitlistService->fillAvailableCopiesFromWaitlist($lockedBook);
+        });
+
+        $promotedCount = count($promoted);
 
         return response()->json([
-            'message' => 'Book updated successfully',
+            'message' => $promotedCount > 0
+                ? "Book updated and auto-promoted {$promotedCount} waitlisted patron(s)."
+                : 'Book updated successfully',
             'book' => $book->fresh(),
+            'promoted_count' => $promotedCount,
         ]);
     }
 
@@ -191,6 +210,7 @@ class BookController extends Controller
                 ->get('https://openlibrary.org/search.json', [
                     'q' => $validated['q'],
                     'limit' => 8,
+                    'fields' => 'key,title,author_name,subject,first_publish_year,edition_count,cover_i,isbn',
                 ]);
         } catch (\Throwable $exception) {
             return response()->json([
@@ -208,22 +228,25 @@ class BookController extends Controller
 
         $results = collect($docs)->map(function (array $doc) {
             $rawKey = (string) ($doc['key'] ?? '');
-            $workKey = $rawKey !== '' ? ltrim(str_replace('/works/', '', $rawKey), '/') : null;
+            $workKey = $rawKey !== '' ? Str::limit(ltrim(str_replace('/works/', '', $rawKey), '/'), 64, '') : null;
             $coverId = $doc['cover_i'] ?? null;
             $isbnList = $doc['isbn'] ?? [];
             $subjectList = $doc['subject'] ?? [];
+            $year = isset($doc['first_publish_year']) ? (int) $doc['first_publish_year'] : null;
 
             return [
-                'open_library_key' => $workKey,
-                'isbn' => is_array($isbnList) && count($isbnList) > 0 ? (string) $isbnList[0] : null,
-                'title' => (string) ($doc['title'] ?? 'Untitled Work'),
+                'open_library_key' => $workKey ?: null,
+                'isbn' => is_array($isbnList) && count($isbnList) > 0
+                    ? Str::limit((string) $isbnList[0], 32, '')
+                    : null,
+                'title' => Str::limit((string) ($doc['title'] ?? 'Untitled Work'), 255, ''),
                 'author' => is_array($doc['author_name'] ?? null) && count($doc['author_name']) > 0
-                    ? implode(', ', array_slice($doc['author_name'], 0, 2))
+                    ? Str::limit(implode(', ', array_slice($doc['author_name'], 0, 2)), 255, '')
                     : 'Unknown Author',
                 'subject' => is_array($subjectList) && count($subjectList) > 0
-                    ? (string) $subjectList[0]
+                    ? Str::limit((string) $subjectList[0], 120, '')
                     : 'General',
-                'publication_year' => isset($doc['first_publish_year']) ? (int) $doc['first_publish_year'] : null,
+                'publication_year' => ($year && $year >= 1000 && $year <= 2100) ? $year : null,
                 'editions_count' => isset($doc['edition_count']) ? max(1, (int) $doc['edition_count']) : 1,
                 'cover_url' => $coverId ? "https://covers.openlibrary.org/b/id/{$coverId}-L.jpg" : null,
             ];
