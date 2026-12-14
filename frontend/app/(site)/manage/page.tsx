@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
+  BellRing,
   BookOpen,
   BookPlus,
   CheckCircle2,
@@ -39,6 +40,7 @@ import {
   fetchContactInquiries,
   getStoredUserSnapshot,
   returnBorrowRequest,
+  runDueDateReminders,
   searchOpenLibrary,
   subscribeToAuth,
   updateBook,
@@ -345,6 +347,25 @@ export default function ManagePage() {
     }
   }
 
+  async function handleRunReminders() {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await runDueDateReminders();
+      setFeedback({ type: "success", text: res.message });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Unable to run due-date reminders.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!user) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
@@ -489,10 +510,26 @@ export default function ManagePage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={busy}
+                        disabled={
+                          busy ||
+                          Boolean(
+                            item.open_library_key &&
+                              books.some(
+                                (existing) =>
+                                  existing.open_library_key ===
+                                  item.open_library_key
+                              )
+                          )
+                        }
                         onClick={() => void handleImportBook(item)}
                       >
-                        Import
+                        {item.open_library_key &&
+                        books.some(
+                          (existing) =>
+                            existing.open_library_key === item.open_library_key
+                        )
+                          ? "Imported"
+                          : "Import"}
                       </Button>
                     </div>
                   ))}
@@ -731,12 +768,23 @@ export default function ManagePage() {
 
       {tab === "loans" && (
         <Card>
-          <CardHeader>
-            <CardTitle>Active Loans & Waitlist Queue</CardTitle>
-            <CardDescription>
-              Marking an active loan as returned automatically promotes waitlist #1
-              and issues an unread alert to that patron.
-            </CardDescription>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>Active Loans & Waitlist Queue</CardTitle>
+              <CardDescription>
+                Marking an active loan as returned automatically promotes
+                waitlist #1 and issues an unread alert to that patron.
+              </CardDescription>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void handleRunReminders()}
+            >
+              <BellRing className="size-3.5" />
+              Run Due-Date Reminders
+            </Button>
           </CardHeader>
           <CardContent className="space-y-3">
             {loans.length === 0 ? (

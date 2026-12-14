@@ -19,6 +19,7 @@ import {
   Clock,
   Layers,
   RotateCcw,
+  Sparkles,
 } from "lucide-react";
 import BookCover from "@/app/components/books/BookCover";
 import { Badge } from "@/components/ui/badge";
@@ -34,12 +35,14 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import {
   type Book,
+  type BookSummaryResponse,
   type BorrowRequest,
   type ReadingLog,
   type ReadingShelf,
   borrowBook,
   cancelWaitlistRequest,
   fetchBookDetail,
+  fetchBookSummary,
   getStoredUserSnapshot,
   returnBorrowRequest,
   saveReadingLog,
@@ -69,6 +72,10 @@ function BookDetailContent() {
     useState<ReadingShelf>("want_to_read");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [bookSummary, setBookSummary] = useState<BookSummaryResponse | null>(
+    null
+  );
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
@@ -210,6 +217,26 @@ function BookDetailContent() {
       });
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleGenerateSummary() {
+    if (!book) return;
+    setSummaryLoading(true);
+    setFeedback(null);
+    try {
+      const data = await fetchBookSummary(book.id);
+      setBookSummary(data);
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Unable to generate book overview.",
+      });
+    } finally {
+      setSummaryLoading(false);
     }
   }
 
@@ -472,6 +499,55 @@ function BookDetailContent() {
                     </Link>
                   )}
                 </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <Sparkles className="size-4 text-primary" />
+                    Reader Overview & Highlights
+                  </CardTitle>
+                  <CardDescription>
+                    Generate quick reading takeaways and lending notes for this
+                    work.
+                  </CardDescription>
+                </div>
+                {bookSummary && (
+                  <Badge variant="secondary">
+                    {bookSummary.source === "gemini"
+                      ? "Gemini AI"
+                      : "Catalog Summary"}
+                  </Badge>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {bookSummary ? (
+                <div className="space-y-3 text-sm">
+                  <p className="text-foreground/90">{bookSummary.overview}</p>
+                  {bookSummary.highlights.length > 0 && (
+                    <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+                      {bookSummary.highlights.map((point, index) => (
+                        <li key={index}>{point}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ) : (
+                <Button
+                  variant="outline"
+                  onClick={handleGenerateSummary}
+                  disabled={summaryLoading}
+                >
+                  <Sparkles className="size-4" />
+                  {summaryLoading
+                    ? "Generating overview..."
+                    : "Generate Reader Overview"}
+                </Button>
               )}
             </CardContent>
           </Card>

@@ -78,7 +78,25 @@ export type NotificationType =
   | "borrow_confirmed"
   | "waitlist_joined"
   | "waitlist_promoted"
-  | "book_returned";
+  | "book_returned"
+  | "due_reminder";
+
+export interface BookRecommendation {
+  book: Book;
+  reason: string;
+}
+
+export interface RecommendationsResponse {
+  source: "gemini" | "catalog-matcher";
+  summary: string;
+  recommendations: BookRecommendation[];
+}
+
+export interface BookSummaryResponse {
+  source: "gemini" | "catalog-summary";
+  overview: string;
+  highlights: string[];
+}
 
 export interface UserNotification {
   id: number;
@@ -243,6 +261,9 @@ async function apiFetch<T>(
   });
 
   if (!response.ok) {
+    if (response.status === 401 && options.auth && getStoredToken()) {
+      clearAuthSession();
+    }
     throw new Error(await parseErrorMessage(response));
   }
 
@@ -526,6 +547,34 @@ export async function updateContactInquiryStatus(
   return apiFetch(`/contact-messages/${id}`, {
     method: "PATCH",
     body: { status },
+    auth: true,
+  });
+}
+
+export async function fetchRecommendations(
+  query?: string
+): Promise<RecommendationsResponse> {
+  return apiFetch("/recommendations", {
+    method: "POST",
+    body: { query: query ?? "" },
+    auth: true,
+  });
+}
+
+export async function fetchBookSummary(
+  bookId: number
+): Promise<BookSummaryResponse> {
+  return apiFetch(`/books/${bookId}/summary`, {
+    method: "POST",
+  });
+}
+
+export async function runDueDateReminders(): Promise<{
+  message: string;
+  sent_count: number;
+}> {
+  return apiFetch("/manage/run-due-reminders", {
+    method: "POST",
     auth: true,
   });
 }

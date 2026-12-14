@@ -7,6 +7,7 @@ import {
   Layers,
   Sparkles,
 } from "lucide-react";
+import BookRecommendations from "@/app/components/home/BookRecommendations";
 import CatalogPreview from "@/app/components/home/CatalogPreview";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -116,6 +117,12 @@ export default function HomePage() {
             );
           })}
         </div>
+      </section>
+
+      <Separator />
+
+      <section id="recommendations" className="space-y-6">
+        <BookRecommendations />
       </section>
 
       <Separator />

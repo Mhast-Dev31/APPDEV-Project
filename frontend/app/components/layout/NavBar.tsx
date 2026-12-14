@@ -39,6 +39,7 @@ export default function NavBar() {
   );
   const [unreadCount, setUnreadCount] = useState(0);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!user) {
@@ -178,7 +179,7 @@ export default function NavBar() {
             </Link>
           )}
 
-          <Sheet>
+          <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
             <SheetTrigger
               render={
                 <Button variant="outline" size="icon" aria-label="Open menu" />
@@ -199,6 +200,7 @@ export default function NavBar() {
                   <Link
                     key={item.href}
                     href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
                     className="rounded-md px-2 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
                     {item.label}
@@ -213,7 +215,10 @@ export default function NavBar() {
                     </div>
                     <Button
                       variant="outline"
-                      onClick={handleLogout}
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        void handleLogout();
+                      }}
                       disabled={loggingOut}
                     >
                       <LogOut className="size-4" />
@@ -223,6 +228,7 @@ export default function NavBar() {
                 ) : (
                   <Link
                     href="/login"
+                    onClick={() => setMobileMenuOpen(false)}
                     className={buttonVariants({ variant: "default" })}
                   >
                     <LogIn className="size-4" />
