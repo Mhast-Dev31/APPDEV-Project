@@ -16,7 +16,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        User::firstOrCreate(
+        $admin = User::firstOrCreate(
             ['email' => 'admin@example.com'],
             [
                 'name' => 'Administrator',
@@ -24,8 +24,16 @@ class DatabaseSeeder extends Seeder
                 'email_verified_at' => now(),
             ]
         );
+        if ($admin->role !== User::ROLE_ADMIN) {
+            $admin->forceFill(['role' => User::ROLE_ADMIN])->save();
+        }
 
-        User::firstOrCreate(
+        // Guarantee only the single administrator account holds admin privileges
+        User::where('email', '!=', 'admin@example.com')
+            ->where('role', User::ROLE_ADMIN)
+            ->update(['role' => User::ROLE_PATRON]);
+
+        $patron = User::firstOrCreate(
             ['email' => 'juan@example.com'],
             [
                 'name' => 'Juan Luna',
@@ -33,6 +41,9 @@ class DatabaseSeeder extends Seeder
                 'email_verified_at' => now(),
             ]
         );
+        if ($patron->role !== User::ROLE_PATRON) {
+            $patron->forceFill(['role' => User::ROLE_PATRON])->save();
+        }
 
         $this->call(BookSeeder::class);
     }
