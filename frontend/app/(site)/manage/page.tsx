@@ -13,6 +13,7 @@ import {
   Pencil,
   RotateCcw,
   Search,
+  ShieldAlert,
   Trash2,
 } from "lucide-react";
 import BookCover from "@/app/components/books/BookCover";
@@ -39,6 +40,7 @@ import {
   fetchBooks,
   fetchContactInquiries,
   getStoredUserSnapshot,
+  isAdminUser,
   returnBorrowRequest,
   runDueDateReminders,
   searchOpenLibrary,
@@ -100,7 +102,13 @@ export default function ManagePage() {
     text: string;
   } | null>(null);
 
+  const canManage = isAdminUser(user);
+
   const reloadAll = useCallback(async () => {
+    if (!canManage) {
+      setLoading(false);
+      return;
+    }
     try {
       const [booksData, loansData, inquiryData] = await Promise.all([
         fetchBooks(),
@@ -121,10 +129,12 @@ export default function ManagePage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canManage]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!canManage) {
+      return;
+    }
     let cancelled = false;
 
     Promise.all([fetchBooks(), fetchAllLoans(), fetchContactInquiries()])
@@ -153,7 +163,7 @@ export default function ManagePage() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [canManage]);
 
   function startEdit(book: Book) {
     setEditingId(book.id);
@@ -373,13 +383,42 @@ export default function ManagePage() {
           <CardHeader>
             <CardTitle>Catalog & Loan Management</CardTitle>
             <CardDescription>
-              Sign in to manage books, import works from OpenLibrary.org, process
-              returns with Smart Waitlist Auto-Promotion, and review inquiries.
+              Sign in with the library administrator account to manage catalog
+              records, import works from OpenLibrary.org, process loans, and
+              review inquiries.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <Link href="/login" className={buttonVariants({ variant: "default" })}>
               Sign In to Continue
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!canManage) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
+        <Card className="border-destructive/30">
+          <CardHeader>
+            <div className="mb-2 flex size-10 items-center justify-center rounded-lg bg-destructive/10 text-destructive">
+              <ShieldAlert className="size-5" />
+            </div>
+            <CardTitle>Administrator Access Only</CardTitle>
+            <CardDescription>
+              Signed in as {user.name} ({user.email}). Managing catalog
+              records, patron loan queues, and support inquiries is restricted
+              to the single library administrator account.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-3">
+            <Link href="/#catalog" className={buttonVariants({ variant: "default" })}>
+              Browse Catalog
+            </Link>
+            <Link href="/my-books" className={buttonVariants({ variant: "outline" })}>
+              Go to My Books
             </Link>
           </CardContent>
         </Card>

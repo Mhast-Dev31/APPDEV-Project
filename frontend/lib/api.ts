@@ -5,10 +5,17 @@
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000/api";
 
+export type UserRole = "admin" | "patron";
+
 export interface AuthUser {
   id: number;
   name: string;
   email: string;
+  role?: UserRole;
+}
+
+export function isAdminUser(user: AuthUser | null | undefined): boolean {
+  return user?.role === "admin";
 }
 
 export interface Book {
@@ -206,6 +213,16 @@ export function saveAuthSession(token: string, user: AuthUser): void {
   emitAlertsRefresh();
 }
 
+export function updateStoredUser(user: AuthUser): void {
+  if (typeof window === "undefined") return;
+  const serialized = JSON.stringify(user);
+  if (window.localStorage.getItem(USER_STORAGE_KEY) === serialized) {
+    return;
+  }
+  window.localStorage.setItem(USER_STORAGE_KEY, serialized);
+  emitAuthChange();
+}
+
 export function clearAuthSession(): void {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -268,6 +285,10 @@ async function apiFetch<T>(
   }
 
   return (await response.json()) as T;
+}
+
+export async function fetchCurrentUser(): Promise<{ user: AuthUser }> {
+  return apiFetch<{ user: AuthUser }>("/user", { auth: true });
 }
 
 export async function loginRequest(

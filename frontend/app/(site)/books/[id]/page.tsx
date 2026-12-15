@@ -333,7 +333,7 @@ function BookDetailContent() {
             <p className="text-base text-muted-foreground">by {book.author}</p>
             <p className="text-sm leading-relaxed text-foreground/90">
               {book.description ??
-                "No synopsis available yet. Use Manage Catalog to enrich this work."}
+                "No synopsis available yet for this work."}
             </p>
           </div>
 

@@ -7,6 +7,7 @@ import {
   Layers,
   Sparkles,
 } from "lucide-react";
+import AdminOnly from "@/app/components/home/AdminOnly";
 import BookRecommendations from "@/app/components/home/BookRecommendations";
 import CatalogPreview from "@/app/components/home/CatalogPreview";
 import { Badge } from "@/components/ui/badge";
@@ -79,12 +80,14 @@ export default function HomePage() {
           >
             My Books & Alerts
           </Link>
-          <Link
-            href="/manage"
-            className={buttonVariants({ variant: "ghost", size: "lg" })}
-          >
-            Manage Catalog
-          </Link>
+          <AdminOnly>
+            <Link
+              href="/manage"
+              className={buttonVariants({ variant: "ghost", size: "lg" })}
+            >
+              Manage Catalog
+            </Link>
+          </AdminOnly>
         </div>
       </section>
 
@@ -138,12 +141,14 @@ export default function HomePage() {
               borrow or join a smart waitlist.
             </p>
           </div>
-          <Link
-            href="/manage"
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            Import from OpenLibrary.org
-          </Link>
+          <AdminOnly>
+            <Link
+              href="/manage"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Import from OpenLibrary.org
+            </Link>
+          </AdminOnly>
         </div>
 
         <CatalogPreview />

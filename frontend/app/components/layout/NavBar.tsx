@@ -15,19 +15,22 @@ import {
 } from "@/components/ui/sheet";
 import {
   clearAuthSession,
+  fetchCurrentUser,
   fetchNotifications,
   getStoredToken,
   getStoredUserSnapshot,
+  isAdminUser,
   logoutRequest,
   subscribeToAlertsRefresh,
   subscribeToAuth,
+  updateStoredUser,
 } from "@/lib/api";
 
-const NAV_LINKS = [
+const NAV_LINKS: Array<{ href: string; label: string; adminOnly?: boolean }> = [
   { href: "/", label: "Home" },
   { href: "/#catalog", label: "Catalog" },
   { href: "/my-books", label: "My Books" },
-  { href: "/manage", label: "Manage" },
+  { href: "/manage", label: "Manage", adminOnly: true },
   { href: "/contact", label: "Contact" },
 ];
 
@@ -40,6 +43,33 @@ export default function NavBar() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loggingOut, setLoggingOut] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const visibleLinks = NAV_LINKS.filter(
+    (item) => !item.adminOnly || isAdminUser(user)
+  );
+
+  const userId = user?.id ?? null;
+
+  useEffect(() => {
+    if (!userId || !getStoredToken()) {
+      return;
+    }
+
+    let cancelled = false;
+    fetchCurrentUser()
+      .then((data) => {
+        if (!cancelled) {
+          updateStoredUser(data.user);
+        }
+      })
+      .catch(() => {
+        // Ignore network errors during background role sync
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
   useEffect(() => {
     if (!user) {
@@ -104,7 +134,7 @@ export default function NavBar() {
           className="hidden items-center gap-5 md:flex"
           aria-label="Main navigation"
         >
-          {NAV_LINKS.map((item) => (
+          {visibleLinks.map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -196,7 +226,7 @@ export default function NavBar() {
               </SheetHeader>
               <Separator />
               <div className="flex flex-col gap-2 px-4">
-                {NAV_LINKS.map((item) => (
+                {visibleLinks.map((item) => (
                   <Link
                     key={item.href}
                     href={item.href}

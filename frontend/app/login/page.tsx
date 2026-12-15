@@ -28,6 +28,7 @@ import {
   clearAuthSession,
   getStoredToken,
   getStoredUserSnapshot,
+  isAdminUser,
   loginRequest,
   logoutRequest,
   registerRequest,
@@ -180,9 +181,14 @@ export default function LoginPage() {
           <CardContent className="space-y-4">
             {currentUser ? (
               <div className="space-y-4">
-                <div className="rounded-lg border bg-muted/40 p-4 text-sm">
-                  <p className="font-medium">{currentUser.name}</p>
-                  <p className="text-muted-foreground">{currentUser.email}</p>
+                <div className="flex items-start justify-between gap-2 rounded-lg border bg-muted/40 p-4 text-sm">
+                  <div>
+                    <p className="font-medium">{currentUser.name}</p>
+                    <p className="text-muted-foreground">{currentUser.email}</p>
+                  </div>
+                  <Badge variant={isAdminUser(currentUser) ? "default" : "secondary"}>
+                    {isAdminUser(currentUser) ? "Administrator" : "Patron"}
+                  </Badge>
                 </div>
 
                 <div className="flex gap-2">
@@ -195,6 +201,14 @@ export default function LoginPage() {
                   >
                     Go to Catalog
                   </Link>
+                  {isAdminUser(currentUser) && (
+                    <Link
+                      href="/manage"
+                      className={buttonVariants({ variant: "outline" })}
+                    >
+                      Manage
+                    </Link>
+                  )}
                   <Button
                     variant="outline"
                     onClick={handleSignOut}
