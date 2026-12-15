@@ -17,15 +17,17 @@ class AuthController extends Controller
             'password' => 'required|string|min:8|max:72|confirmed',
         ]);
 
-        $user = User::create([
+        $user = new User([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
         ]);
+        $user->role = User::ROLE_PATRON;
+        $user->save();
 
         return response()->json([
             'message' => 'Registration successful',
-            'user' => $user,
+            'user' => $user->fresh(),
         ], 201);
     }
 // Login an existing user

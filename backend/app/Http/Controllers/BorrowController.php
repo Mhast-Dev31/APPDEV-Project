@@ -142,8 +142,16 @@ class BorrowController extends Controller
     /**
      * Return a borrowed copy and automatically promote the next waitlisted patron.
      */
-    public function returnBook(BorrowRequest $borrowRequest): JsonResponse
+    public function returnBook(Request $request, BorrowRequest $borrowRequest): JsonResponse
     {
+        $user = $request->user();
+
+        if (!$user->isAdmin() && $borrowRequest->user_id !== $user->id) {
+            return response()->json([
+                'message' => 'Forbidden. You can only return your own active loans.',
+            ], 403);
+        }
+
         $result = DB::transaction(function () use ($borrowRequest) {
             $lockedRequest = BorrowRequest::whereKey($borrowRequest->id)
                 ->lockForUpdate()

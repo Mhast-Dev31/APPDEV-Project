@@ -29,17 +29,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', [AuthController::class, 'profile']);
     Route::post('/logout', [AuthController::class, 'logout']);
 
-    // Catalog management & Open Library importer
-    Route::get('/openlibrary/search', [BookController::class, 'searchOpenLibrary']);
-    Route::post('/books', [BookController::class, 'store']);
-    Route::put('/books/{book}', [BookController::class, 'update']);
-    Route::delete('/books/{book}', [BookController::class, 'destroy']);
-
     // Borrowing, waitlist queue, and smart auto-promotion
     Route::post('/books/{book}/borrow', [BorrowController::class, 'borrow']);
     Route::get('/my-borrows', [BorrowController::class, 'myBorrows']);
-    Route::get('/manage/loans', [BorrowController::class, 'allLoans']);
-    Route::post('/manage/run-due-reminders', [BorrowController::class, 'runDueReminders']);
     Route::patch('/borrow-requests/{borrowRequest}/return', [BorrowController::class, 'returnBook']);
     Route::delete('/borrow-requests/{borrowRequest}', [BorrowController::class, 'cancelWaitlist']);
 
@@ -54,7 +46,17 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/reading-logs/{readingLog}', [ReadingLogController::class, 'update']);
     Route::delete('/reading-logs/{readingLog}', [ReadingLogController::class, 'destroy']);
 
-    // Contact inquiry review
-    Route::get('/contact-messages', [ContactMessageController::class, 'index']);
-    Route::patch('/contact-messages/{contactMessage}', [ContactMessageController::class, 'update']);
+    // Single-administrator catalog management, loans desk, and inquiry review
+    Route::middleware('admin')->group(function () {
+        Route::get('/openlibrary/search', [BookController::class, 'searchOpenLibrary']);
+        Route::post('/books', [BookController::class, 'store']);
+        Route::put('/books/{book}', [BookController::class, 'update']);
+        Route::delete('/books/{book}', [BookController::class, 'destroy']);
+
+        Route::get('/manage/loans', [BorrowController::class, 'allLoans']);
+        Route::post('/manage/run-due-reminders', [BorrowController::class, 'runDueReminders']);
+
+        Route::get('/contact-messages', [ContactMessageController::class, 'index']);
+        Route::patch('/contact-messages/{contactMessage}', [ContactMessageController::class, 'update']);
+    });
 });
