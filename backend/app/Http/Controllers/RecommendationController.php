@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class RecommendationController extends Controller
@@ -81,8 +82,7 @@ class RecommendationController extends Controller
      */
     public function summarizeBook(Book $book): JsonResponse
     {
-        $apiKey = (string) config('services.gemini.api_key', '');
-        $model = (string) config('services.gemini.model', 'gemini-2.5-flash');
+        ['api_key' => $apiKey, 'model' => $model] = $this->getGeminiConfig();
 
         if ($apiKey !== '') {
             $prompt = sprintf(
@@ -136,12 +136,10 @@ class RecommendationController extends Controller
         array $preferredSubjects,
         array $activeBookIds
     ): ?array {
-        $apiKey = (string) config('services.gemini.api_key', '');
+        ['api_key' => $apiKey, 'model' => $model] = $this->getGeminiConfig();
         if ($apiKey === '') {
             return null;
         }
-
-        $model = (string) config('services.gemini.model', 'gemini-2.5-flash');
         $catalogSnapshot = $books->map(fn (Book $book) => [
             'id' => $book->id,
             'title' => $book->title,
@@ -199,15 +197,38 @@ class RecommendationController extends Controller
     }
 
     /**
+     * @return array{api_key: string, model: string}
+     */
+    private function getGeminiConfig(): array
+    {
+        $apiKey = trim((string) config('services.gemini.api_key', ''), " \t\n\r\0\x0B\"'");
+        $model = trim((string) config('services.gemini.model', 'gemini-2.5-flash'), " \t\n\r\0\x0B\"'");
+
+        return [
+            'api_key' => $apiKey,
+            'model' => $model !== '' ? $model : 'gemini-2.5-flash',
+        ];
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     private function callGeminiJson(string $apiKey, string $model, string $prompt): ?array
     {
         try {
             $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
-            $response = Http::timeout(12)
+            $generationConfig = [
+                'responseMimeType' => 'application/json',
+                'temperature' => 0.3,
+            ];
+
+            if (str_starts_with($model, 'gemini-2.5-flash')) {
+                $generationConfig['thinkingConfig'] = ['thinkingBudget' => 0];
+            }
+
+            $response = Http::timeout(20)
                 ->acceptJson()
-                ->withQueryParameters(['key' => $apiKey])
+                ->withHeaders(['x-goog-api-key' => $apiKey])
                 ->post($endpoint, [
                     'contents' => [
                         [
@@ -216,25 +237,56 @@ class RecommendationController extends Controller
                             ],
                         ],
                     ],
-                    'generationConfig' => [
-                        'responseMimeType' => 'application/json',
-                        'temperature' => 0.3,
-                    ],
+                    'generationConfig' => $generationConfig,
                 ]);
 
             if (!$response->successful()) {
+                Log::warning('Gemini API request failed', [
+                    'model' => $model,
+                    'status' => $response->status(),
+                    'error' => $response->json('error.message') ?? $response->body(),
+                ]);
+
                 return null;
             }
 
-            $text = (string) $response->json('candidates.0.content.parts.0.text', '');
+            $parts = $response->json('candidates.0.content.parts', []);
+            if (!is_array($parts)) {
+                return null;
+            }
+
+            $text = collect($parts)
+                ->filter(fn ($part) => is_array($part) && empty($part['thought']) && isset($part['text']))
+                ->pluck('text')
+                ->implode("\n");
+
+            $text = trim($text);
             if ($text === '') {
                 return null;
             }
 
-            $decoded = json_decode($text, true);
+            // Strip optional markdown code fences if the model wraps JSON output
+            if (preg_match('/^```(?:json)?\s*(.*?)\s*```$/s', $text, $matches) === 1) {
+                $text = $matches[1];
+            }
 
-            return is_array($decoded) ? $decoded : null;
-        } catch (\Throwable) {
+            $decoded = json_decode($text, true);
+            if (!is_array($decoded)) {
+                Log::warning('Gemini API returned non-JSON payload', [
+                    'model' => $model,
+                    'preview' => Str::limit($text, 200),
+                ]);
+
+                return null;
+            }
+
+            return $decoded;
+        } catch (\Throwable $exception) {
+            Log::warning('Gemini API request threw an exception', [
+                'model' => $model,
+                'message' => $exception->getMessage(),
+            ]);
+
             return null;
         }
     }
@@ -298,7 +350,8 @@ class RecommendationController extends Controller
                 $reasonParts[] = "Aligns with your {$book->subject} reading log";
             }
             if ($book->available_copies > 0) {
-                $reasonParts[] = "{$book->available_copies} copy ready to borrow";
+                $copyWord = $book->available_copies === 1 ? 'copy' : 'copies';
+                $reasonParts[] = "{$book->available_copies} {$copyWord} ready to borrow";
             } else {
                 $reasonParts[] = 'Available via smart waitlist auto-promotion';
             }
