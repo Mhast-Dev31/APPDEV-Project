@@ -228,7 +228,6 @@ export function clearAuthSession(): void {
   window.localStorage.removeItem(TOKEN_STORAGE_KEY);
   window.localStorage.removeItem(USER_STORAGE_KEY);
   emitAuthChange();
-  emitAlertsRefresh();
 }
 
 async function parseErrorMessage(response: Response): Promise<string> {

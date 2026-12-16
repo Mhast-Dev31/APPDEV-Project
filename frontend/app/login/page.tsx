@@ -248,6 +248,7 @@ export default function LoginPage() {
                       <Input
                         id="name"
                         type="text"
+                        autoComplete="name"
                         placeholder="Juan Dela Cruz"
                         value={name}
                         onChange={(event) => setName(event.target.value)}
@@ -261,6 +262,7 @@ export default function LoginPage() {
                     <Input
                       id="email"
                       type="email"
+                      autoComplete="email"
                       placeholder="reader@example.com"
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
@@ -273,6 +275,7 @@ export default function LoginPage() {
                     <Input
                       id="password"
                       type="password"
+                      autoComplete={mode === "login" ? "current-password" : "new-password"}
                       placeholder={
                         mode === "register"
                           ? "At least 8 characters"
@@ -292,6 +295,7 @@ export default function LoginPage() {
                       <Input
                         id="password_confirmation"
                         type="password"
+                        autoComplete="new-password"
                         placeholder="Re-enter your password"
                         value={passwordConfirmation}
                         onChange={(event) =>

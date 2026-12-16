@@ -72,13 +72,17 @@ export default function NavBar() {
   }, [userId]);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || !getStoredToken()) {
       return;
     }
 
     let cancelled = false;
 
     const refreshAlerts = () => {
+      if (!getStoredToken()) {
+        return;
+      }
+
       fetchNotifications()
         .then((data) => {
           if (!cancelled) {
